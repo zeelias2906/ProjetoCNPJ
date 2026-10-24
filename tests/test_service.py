@@ -1,0 +1,74 @@
+import asyncio
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from app.config import Settings
+from app.scraping.finder import CompanyData
+from app.service import ConsultationError, ConsultationService
+
+COMPANY = CompanyData("04252011000110", "Empresa", "Ativa")
+
+
+def test_consultation_timeout_cancels_scraper_and_releases_slot():
+    async def run():
+        cleaned = asyncio.Event()
+        async def scrape(*args, **kwargs):
+            try:
+                await asyncio.Event().wait()
+            finally:
+                cleaned.set()
+        repository = MagicMock()
+        service = ConsultationService(repository, Settings(consultation_timeout_seconds=1, max_concurrent_queries=1), scrape)
+        with pytest.raises(ConsultationError) as caught:
+            await service.consult(COMPANY.cnpj)
+        assert caught.value.status_code == 504
+        assert cleaned.is_set()
+        repository.save.assert_not_called()
+        service.scraper = AsyncMock(return_value=COMPANY)
+        repository.save.side_effect = lambda company: company
+        assert (await service.consult(COMPANY.cnpj)).situacao_cadastral == "ATIVA"
+    asyncio.run(run())
+
+
+def test_concurrency_and_queue_timeout():
+    async def run():
+        entered = asyncio.Event()
+        release = asyncio.Event()
+        active = 0
+        maximum = 0
+        async def scrape(*args, **kwargs):
+            nonlocal active, maximum
+            active += 1
+            maximum = max(maximum, active)
+            entered.set()
+            try:
+                await release.wait()
+                return COMPANY
+            finally:
+                active -= 1
+        repository = MagicMock()
+        repository.save.side_effect = lambda company: company
+        service = ConsultationService(repository, Settings(max_concurrent_queries=1, queue_timeout_seconds=1), scrape)
+        first = asyncio.create_task(service.consult(COMPANY.cnpj))
+        await entered.wait()
+        try:
+            with pytest.raises(ConsultationError) as caught:
+                await service.consult(COMPANY.cnpj)
+            assert caught.value.code == "capacity_exceeded"
+            assert maximum == 1
+        finally:
+            release.set()
+            await first
+        await service.consult(COMPANY.cnpj)
+        assert maximum == 1
+    asyncio.run(run())
+
+
+def test_mismatched_cnpj_is_not_saved():
+    repository = MagicMock()
+    service = ConsultationService(repository, Settings(), AsyncMock(return_value=CompanyData("11222333000181", "Empresa", "Ativa")))
+    with pytest.raises(ConsultationError) as caught:
+        asyncio.run(service.consult(COMPANY.cnpj))
+    assert caught.value.status_code == 502
+    repository.save.assert_not_called()

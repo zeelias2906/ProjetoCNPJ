@@ -16,3 +16,15 @@ class CNPJQuery(BaseModel):
 class CNPJResponse(BaseModel):
     cnpj: CNPJ
     valido: Literal[True] = True
+    razao_social: str
+    situacao_cadastral: Literal["ATIVA", "BAIXADA", "SUSPENSA", "INAPTA", "NULA"]
+
+
+class ErrorDetail(BaseModel):
+    code: str
+    message: str
+
+
+class ErrorResponse(BaseModel):
+    detail: ErrorDetail
+    request_id: str
