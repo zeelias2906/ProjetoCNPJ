@@ -1,9 +1,11 @@
 """Extracao assincrona do portal CNPJ Finder."""
 
-from dataclasses import dataclass
 import re
+from dataclasses import dataclass
 
-from playwright.async_api import Error as PlaywrightError, Page, TimeoutError as PlaywrightTimeout
+from playwright.async_api import Error as PlaywrightError
+from playwright.async_api import Page
+from playwright.async_api import TimeoutError as PlaywrightTimeout
 
 from app.scraping.browser import browser_page
 from app.scraping.errors import ExtractionError, PortalTimeoutError, PortalUnavailableError

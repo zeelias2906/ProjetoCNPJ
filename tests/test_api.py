@@ -1,13 +1,14 @@
-import pytest
 import sqlite3
 from unittest.mock import AsyncMock
+
+import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
 from app.repository import CompanyRepository
-from app.scraping.finder import CompanyData
 from app.scraping.errors import ExtractionError, PortalTimeoutError, PortalUnavailableError
+from app.scraping.finder import CompanyData
 
 
 @pytest.fixture
@@ -22,7 +23,12 @@ def test_consult_valid_cnpj(api):
     client, scraper, path = api
     response = client.get("/cnpj/04252011000110")
     assert response.status_code == 200
-    assert response.json() == {"cnpj": "04252011000110", "valido": True, "razao_social": "EMPRESA LTDA", "situacao_cadastral": "ATIVA"}
+    assert response.json() == {
+        "cnpj": "04252011000110",
+        "valido": True,
+        "razao_social": "EMPRESA LTDA",
+        "situacao_cadastral": "ATIVA",
+    }
     assert response.headers["X-Request-ID"]
     assert CompanyRepository(path).get("04252011000110").razao_social == "EMPRESA LTDA"
     scraper.assert_awaited_once_with("04252011000110", timeout_ms=30_000)
@@ -31,7 +37,9 @@ def test_consult_valid_cnpj(api):
     assert CompanyRepository(path).get("04252011000110").razao_social == "NOME ATUALIZADO"
 
 
-@pytest.mark.parametrize("cnpj", ["123", "00000000000000", "11222333000180", "abcdefghijklmn", "11222333000181%20"])
+@pytest.mark.parametrize(
+    "cnpj", ["123", "00000000000000", "11222333000180", "abcdefghijklmn", "11222333000181%20"]
+)
 def test_consult_invalid_cnpj(api, cnpj):
     client, scraper, _ = api
     response = client.get(f"/cnpj/{cnpj}")
@@ -46,12 +54,15 @@ def test_openapi_exposes_route(api):
     assert "/cnpj/{cnpj}" in client.get("/openapi.json").json()["paths"]
 
 
-@pytest.mark.parametrize("error,status,code", [
-    (PortalTimeoutError("private detail"), 504, "portal_timeout"),
-    (PortalUnavailableError("private detail"), 503, "portal_unavailable"),
-    (ExtractionError("private detail"), 502, "invalid_portal_data"),
-    (RuntimeError("private detail"), 500, "internal_error"),
-])
+@pytest.mark.parametrize(
+    "error,status,code",
+    [
+        (PortalTimeoutError("private detail"), 504, "portal_timeout"),
+        (PortalUnavailableError("private detail"), 503, "portal_unavailable"),
+        (ExtractionError("private detail"), 502, "invalid_portal_data"),
+        (RuntimeError("private detail"), 500, "internal_error"),
+    ],
+)
 def test_portal_errors_are_sanitized_and_not_saved(api, error, status, code):
     client, scraper, path = api
     scraper.side_effect = error
@@ -72,8 +83,10 @@ def test_invalid_portal_data_not_saved(api):
 
 def test_storage_failure(api, monkeypatch):
     client, _, _ = api
+
     def fail(*args):
         raise sqlite3.OperationalError("private database path")
+
     monkeypatch.setattr(CompanyRepository, "save", fail)
     response = client.get("/cnpj/04252011000110")
     assert response.status_code == 503

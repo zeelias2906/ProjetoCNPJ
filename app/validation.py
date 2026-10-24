@@ -9,7 +9,7 @@ def validate_cnpj(value: str) -> str:
         raise ValueError("CNPJ com digitos repetidos e invalido.")
 
     def digit(base: str, weights: tuple[int, ...]) -> str:
-        remainder = sum(int(n) * w for n, w in zip(base, weights)) % 11
+        remainder = sum(int(n) * w for n, w in zip(base, weights, strict=True)) % 11
         return str(0 if remainder < 2 else 11 - remainder)
 
     first = digit(value[:12], (5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2))

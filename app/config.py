@@ -1,7 +1,7 @@
 """Configuracao carregada na inicializacao da aplicacao."""
 
-from dataclasses import dataclass
 import os
+from dataclasses import dataclass
 
 
 def positive_integer(name: str, default: int) -> int:
@@ -24,7 +24,12 @@ class Settings:
     log_level: str = "INFO"
 
     def __post_init__(self):
-        for name in ("scrape_timeout_ms", "consultation_timeout_seconds", "queue_timeout_seconds", "max_concurrent_queries"):
+        for name in (
+            "scrape_timeout_ms",
+            "consultation_timeout_seconds",
+            "queue_timeout_seconds",
+            "max_concurrent_queries",
+        ):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
                 raise ValueError(f"{name} deve ser um inteiro positivo.")

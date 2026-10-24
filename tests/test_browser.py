@@ -6,7 +6,9 @@ import pytest
 from app.scraping.browser import browser_page
 
 
-@pytest.mark.parametrize("fail_at", [None, "new_context", "new_page", "query"])
+@pytest.mark.parametrize(
+    "fail_at", [None, "launch", "new_context", "new_page", "query", "context_close"]
+)
 def test_browser_resources_are_closed(fail_at):
     playwright = MagicMock()
     browser = MagicMock()
@@ -20,7 +22,11 @@ def test_browser_resources_are_closed(fail_at):
     manager = MagicMock()
     manager.__aenter__ = AsyncMock(return_value=playwright)
     manager.__aexit__ = AsyncMock(return_value=False)
-    if fail_at == "new_context":
+    if fail_at == "launch":
+        playwright.chromium.launch.side_effect = RuntimeError("failure")
+    elif fail_at == "context_close":
+        context.close.side_effect = RuntimeError("failure")
+    elif fail_at == "new_context":
         browser.new_context.side_effect = RuntimeError("failure")
     elif fail_at == "new_page":
         context.new_page.side_effect = RuntimeError("failure")
@@ -37,8 +43,11 @@ def test_browser_resources_are_closed(fail_at):
                 asyncio.run(run())
         else:
             asyncio.run(run())
-    browser.close.assert_awaited_once()
-    if fail_at != "new_context":
+    if fail_at == "launch":
+        browser.close.assert_not_awaited()
+    else:
+        browser.close.assert_awaited_once()
+    if fail_at not in {"launch", "new_context"}:
         context.close.assert_awaited_once()
     manager.__aexit__.assert_awaited_once()
 

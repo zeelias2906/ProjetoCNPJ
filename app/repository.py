@@ -1,8 +1,8 @@
 """Persistencia SQLite com uma linha por CNPJ e atualizacao atomica."""
 
+import sqlite3
 from contextlib import closing
 from pathlib import Path
-import sqlite3
 
 from app.normalization import normalize_cnpj, normalize_company
 from app.scraping.finder import CompanyData
@@ -34,13 +34,16 @@ class CompanyRepository:
     def save(self, company: CompanyData) -> CompanyData:
         company = normalize_company(company)
         with closing(self._connect()) as connection, connection:
-            connection.execute("""
+            connection.execute(
+                """
                 INSERT INTO companies (cnpj, razao_social, situacao_cadastral)
                 VALUES (?, ?, ?)
                 ON CONFLICT(cnpj) DO UPDATE SET
                     razao_social = excluded.razao_social,
                     situacao_cadastral = excluded.situacao_cadastral
-            """, (company.cnpj, company.razao_social, company.situacao_cadastral))
+            """,
+                (company.cnpj, company.razao_social, company.situacao_cadastral),
+            )
         return company
 
     def get(self, cnpj: str) -> CompanyData | None:

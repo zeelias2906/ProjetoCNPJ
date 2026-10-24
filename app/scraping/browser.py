@@ -1,7 +1,7 @@
 """Ciclo de vida dos recursos Playwright."""
 
-from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from playwright.async_api import Page, async_playwright
 

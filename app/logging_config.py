@@ -1,8 +1,8 @@
 """Logs JSON sem dados cadastrais ou detalhes de credenciais."""
 
-from datetime import datetime, timezone
 import json
 import logging
+from datetime import datetime, timezone
 
 logger = logging.getLogger("cnpj")
 

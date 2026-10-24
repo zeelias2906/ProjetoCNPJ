@@ -130,3 +130,28 @@ As respostas incluem `X-Request-ID`. Erros têm um formato comum:
 Os logs JSON incluem evento, horário UTC, identificador da requisição,
 status HTTP, duração e código de erro quando aplicável. Dados cadastrais e
 detalhes internos das exceções não são enviados nas mensagens de erro.
+
+## Etapa 5: testes e confiabilidade
+
+A suíte cobre validação, normalização, fluxo HTTP, persistência, bloqueio do
+SQLite, gravações concorrentes, falhas externas, timeout e cancelamento.
+Os testes do extrator usam Chromium real com respostas HTML interceptadas:
+não dependem da disponibilidade do CNPJ Finder nem enviam consultas ao portal.
+Instale o navegador antes de executar a suíte.
+
+```sh
+python -m pip install -e ".[test]"
+python -m playwright install chromium
+python -m ruff check app tests
+python -m ruff format --check app tests
+python -m pytest --cov=app --cov-report=term-missing --cov-report=html --cov-report=xml
+```
+
+A cobertura inclui linhas e ramificações e exige no mínimo 90% no total.
+O relatório navegável fica em `htmlcov/index.html` e a versão XML em
+`coverage.xml`. Esses arquivos são gerados localmente e ignorados no versionamento.
+
+Os cenários de limpeza verificam falhas na abertura e no fechamento do
+navegador, timeout e cancelamento da extração. Quando uma consulta é cancelada
+durante a gravação SQLite, a vaga de concorrência permanece ocupada até a
+thread de persistência terminar; cancelar a coroutine não interrompe a thread.

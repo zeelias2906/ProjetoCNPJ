@@ -9,3 +9,9 @@ data/
 *.sqlite3-journal
 *.sqlite3-wal
 *.sqlite3-shm
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.ruff_cache/
+.test-runs/
