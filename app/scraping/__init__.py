@@ -1,1 +1,1 @@
-"""Automacao web da consulta de CNPJ (Dia 2)."""
+"""Automacao web da consulta de CNPJ (Etapa 2)."""
