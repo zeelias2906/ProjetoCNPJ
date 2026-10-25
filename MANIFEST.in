@@ -1,0 +1,3 @@
+include README.md SECURITY.md .env.example requirements-dev.txt
+recursive-include .github *.yml
+recursive-include docs *.md

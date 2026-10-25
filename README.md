@@ -1,29 +1,62 @@
-# Extrator de Dados de Compliance (CNPJ)
+﻿# Extrator de Dados de Compliance (CNPJ)
 
-API FastAPI para validação de CNPJ, com extração web assíncrona e persistência
-em SQLite. O desenvolvimento é organizado em seis etapas incrementais.
+API em Python para consultar CNPJs numéricos, extrair dados cadastrais do
+[CNPJ Finder](https://www.cnpjfinder.com.br/) e persistir o resultado em SQLite.
+O endpoint valida o CNPJ, consulta o portal com Playwright, normaliza razão
+social e situação cadastral e salva o registro antes de responder.
 
-## Etapa 1: estrutura e validação
+## Requisitos
 
-A API valida o formato numérico e os dígitos verificadores do CNPJ.
+- Python 3.11 ou superior. A matriz do CI contempla 3.11 e 3.14.
+- Chromium instalado pelo Playwright.
+- Acesso à internet para instalação e consultas reais ao portal.
+- Diretório gravável para o SQLite.
 
-Requer Python 3.10 ou superior.
+Os testes usam páginas interceptadas em Chromium local e não consultam o portal.
 
-```sh
+## Instalação e execução
+
+No Windows PowerShell:
+
+```powershell
 python -m venv .venv
-# Windows PowerShell:
 .venv\Scripts\Activate.ps1
-python -m pip install -e ".[test]"
+python -m pip install -r requirements-dev.txt
+python -m pip install --no-deps -e .
 python -m playwright install chromium
-python -m pytest
-python -m uvicorn app.main:app
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-No Windows, use o comando acima sem `--reload` e com um único worker para
-manter o suporte a subprocessos exigido pelo Playwright no event loop.
+No Linux ou macOS, ative o ambiente com `source .venv/bin/activate` e execute
+os mesmos comandos Python. No Linux, instale também as bibliotecas do navegador
+com `python -m playwright install --with-deps chromium`.
+Se a ativação estiver bloqueada no PowerShell, use `.venv\Scripts\python.exe`
+no lugar de `python`, sem alterar a política do sistema.
 
-Após a integração da Etapa 4, `GET /cnpj/04252011000110` retorna dados
-normalizados e persistidos (os valores dependem do cadastro atual no portal):
+No Windows, execute sem `--reload` e com um único worker: o Playwright precisa
+de suporte a subprocessos no event loop. Para instalar apenas a aplicação,
+use `python -m pip install .` em um ambiente separado e instale o Chromium.
+
+A documentação interativa fica em <http://127.0.0.1:8000/docs>, a alternativa
+ReDoc em `/redoc` e o contrato OpenAPI em `/openapi.json`.
+
+## Consulta de CNPJ
+
+`GET /cnpj/{cnpj}` aceita exatamente 14 dígitos ASCII, sem máscara ou espaços.
+Zeros à esquerda são preservados. Comprimento, caracteres, números repetidos
+e dígitos verificadores são verificados antes de abrir o navegador.
+
+```powershell
+Invoke-RestMethod 'http://127.0.0.1:8000/cnpj/04252011000110'
+```
+
+Com cURL:
+
+```sh
+curl -i http://127.0.0.1:8000/cnpj/04252011000110
+```
+
+Exemplo de resposta HTTP 200 (o cadastro pode mudar no portal):
 
 ```json
 {
@@ -34,78 +67,14 @@ normalizados e persistidos (os valores dependem do cadastro atual no portal):
 }
 ```
 
-Envie exatamente 14 dígitos ASCII, preservando zeros à esquerda. Entradas
-com máscara, letras, espaços, dígitos repetidos ou verificadores incorretos
-retornam HTTP 422. Documentação interativa em `/docs`.
+A resposta inclui `X-Request-ID` para correlação com os logs. Razão social e
+situação cadastral ficam em maiúsculas, com espaços excedentes removidos e
+acentos preservados. Situações aceitas: `ATIVA`, `BAIXADA`, `SUSPENSA`, `INAPTA`
+e `NULA`. Cada consulta acessa o portal; o SQLite não é usado como cache.
+Salvar novamente um CNPJ atualiza a mesma linha por chave primária.
+Uma falha externa não substitui os dados persistidos anteriormente.
 
-## Etapa 2: consulta web
-
-O extrator usa o formulário do [CNPJ Finder](https://www.cnpjfinder.com.br/) com
-Chromium headless. Extrai razão social e situação cadastral e confere o CNPJ
-do resultado. Os textos são retornados como publicados pelo portal.
-A integração com a rota HTTP foi implementada na Etapa 4.
-
-```sh
-python -m playwright install chromium
-python -c "import asyncio; from app.scraping.finder import consult_cnpj; print(asyncio.run(consult_cnpj('04252011000110')))"
-```
-
-Falhas de comunicação, timeout e resultados incompletos geram exceções em
-`app.scraping.errors`. Navegador e contexto são fechados mesmo com falhas.
-Os testes automatizados usam simulações; a consulta acima acessa o portal real
-e depende de sua disponibilidade e da estrutura atual da página.
-
-## Etapa 3: normalização e persistência
-
-A camada de normalização converte CNPJs com máscara para 14 dígitos, preserva
-zeros à esquerda e verifica os dígitos verificadores. Razão social e situação
-cadastral ficam em maiúsculas, com espaços excedentes removidos e acentos
-preservados. Situações aceitas: ATIVA, BAIXADA, SUSPENSA, INAPTA e NULA.
-Campos vazios e situações desconhecidas são rejeitados.
-
-O repositório SQLite cria automaticamente o diretório e a tabela. O CNPJ é a
-chave primária: salvar novamente o mesmo CNPJ atualiza o registro em uma
-transação, sem duplicá-lo. O arquivo padrão é `data/companies.sqlite3`.
-
-```python
-from app.repository import CompanyRepository
-from app.scraping.finder import CompanyData
-
-repository = CompanyRepository()
-repository.save(CompanyData("04.252.011/0001-10", "Empresa Ltda", "Ativa"))
-company = repository.get("04252011000110")
-print(company)
-```
-
-`get` retorna `None` quando o CNPJ válido não está cadastrado. É possível
-informar outro caminho ao construtor, por exemplo `CompanyRepository("dados.sqlite3")`.
-A integração automática entre API, extrator e banco está disponível na Etapa 4.
-
-## Etapa 4: fluxo integrado
-
-Cada consulta válida acessa o portal, confere o CNPJ, normaliza os dados e
-insere ou atualiza o registro no SQLite antes de responder. O banco mantém
-o resultado da última consulta bem-sucedida; ele não é usado como cache.
-Operações SQLite são executadas em threads para não bloquear o event loop.
-
-Configure as variáveis de ambiente antes de iniciar a aplicação. Consulte
-`.env.example` como referência; o arquivo `.env` não é carregado automaticamente.
-
-| Variável | Padrão | Finalidade |
-| --- | --- | --- |
-| `DATABASE_PATH` | `data/companies.sqlite3` | Arquivo SQLite |
-| `SCRAPE_TIMEOUT_MS` | `30000` | Timeout de cada operação Playwright |
-| `CONSULTATION_TIMEOUT_SECONDS` | `45` | Prazo da extração, incluindo abertura e fechamento do navegador |
-| `QUEUE_TIMEOUT_SECONDS` | `5` | Tempo máximo de espera por uma vaga |
-| `MAX_CONCURRENT_QUERIES` | `2` | Consultas simultâneas por processo |
-| `LOG_LEVEL` | `INFO` | Nível dos logs JSON |
-
-A espera por vaga é separada do prazo da extração. A persistência usa o
-timeout padrão do SQLite de cinco segundos para espera por bloqueios.
-O limite de concorrência inclui a persistência e vale por processo: múltiplos
-workers multiplicam o total de consultas simultâneas.
-
-As respostas incluem `X-Request-ID`. Erros têm um formato comum:
+### Erros
 
 ```json
 {
@@ -119,39 +88,126 @@ As respostas incluem `X-Request-ID`. Erros têm um formato comum:
 
 | HTTP | Código | Situação |
 | --- | --- | --- |
-| 422 | `invalid_request` | Entrada inválida |
-| 502 | `invalid_portal_data` | Resultado ausente, inconsistente ou inválido |
-| 503 | `portal_unavailable` | Portal indisponível |
+| 422 | `invalid_request` | CNPJ ou parâmetros inválidos |
+| 502 | `invalid_portal_data` | Resultado incompleto, divergente ou inválido |
+| 503 | `portal_unavailable` | Portal ou navegador indisponível |
 | 503 | `capacity_exceeded` | Prazo de espera por uma vaga excedido |
 | 503 | `storage_unavailable` | Falha ao salvar no SQLite |
-| 504 | `portal_timeout` | Prazo da extração excedido |
+| 504 | `portal_timeout` | Timeout de uma operação ou da extração |
 | 500 | `internal_error` | Falha inesperada |
+| 404 / 405 | `http_error` | Rota inexistente ou método não permitido |
 
-Os logs JSON incluem evento, horário UTC, identificador da requisição,
-status HTTP, duração e código de erro quando aplicável. Dados cadastrais e
-detalhes internos das exceções não são enviados nas mensagens de erro.
+## Configuração
 
-## Etapa 5: testes e confiabilidade
+Defina as variáveis no ambiente antes de iniciar o servidor. `.env.example`
+é uma referência; a aplicação não carrega `.env` automaticamente.
 
-A suíte cobre validação, normalização, fluxo HTTP, persistência, bloqueio do
-SQLite, gravações concorrentes, falhas externas, timeout e cancelamento.
-Os testes do extrator usam Chromium real com respostas HTML interceptadas:
-não dependem da disponibilidade do CNPJ Finder nem enviam consultas ao portal.
-Instale o navegador antes de executar a suíte.
+```powershell
+$env:DATABASE_PATH = 'data/companies.sqlite3'
+$env:MAX_CONCURRENT_QUERIES = '2'
+```
+
+| Variável | Padrão | Finalidade |
+| --- | --- | --- |
+| `DATABASE_PATH` | `data/companies.sqlite3` | Arquivo SQLite |
+| `SCRAPE_TIMEOUT_MS` | `30000` | Timeout por operação Playwright |
+| `CONSULTATION_TIMEOUT_SECONDS` | `45` | Prazo da extração, incluindo o navegador |
+| `QUEUE_TIMEOUT_SECONDS` | `5` | Espera máxima por uma vaga |
+| `MAX_CONCURRENT_QUERIES` | `2` | Consultas simultâneas por processo |
+| `LOG_LEVEL` | `INFO` | DEBUG, INFO, WARNING, ERROR ou CRITICAL |
+
+Valores de timeout e concorrência devem ser inteiros positivos. Configuração
+inválida ou banco inacessível interrompem a inicialização. O diretório e a
+tabela são criados automaticamente; bancos em memória não são aceitos.
+A persistência usa o timeout padrão SQLite de cinco segundos para bloqueios.
+
+A espera por vaga é separada do prazo da extração. O timeout cancela o trabalho
+de forma cooperativa; a limpeza dos recursos pode estender o tempo de resposta.
+A vaga inclui a gravação no banco e permanece ocupada até a thread terminar,
+mesmo se a consulta for cancelada. O limite vale por processo.
+
+Os logs JSON da aplicação incluem horário UTC, evento, identificador da
+requisição, status HTTP, duração e código de erro. Consulte [SECURITY.md](SECURITY.md)
+para limites de exposição, dados armazenados e cuidados com logs de acesso.
+
+## Estrutura
+
+```text
+app/
+  main.py              # Aplicação, inicialização, logs e erros HTTP
+  routes.py            # Endpoint de consulta
+  models.py            # Contratos Pydantic
+  config.py            # Variáveis de ambiente
+  service.py           # Fluxo, timeout e concorrência
+  validation.py        # Validação do CNPJ
+  normalization.py     # Padronização dos dados
+  repository.py        # Persistência SQLite
+  scraping/            # Playwright, seletores e erros do portal
+tests/                 # Testes unitários e de integração
+.github/workflows/     # CI
+```
+
+## Qualidade e testes
 
 ```sh
-python -m pip install -e ".[test]"
-python -m playwright install chromium
+python -m pip check
 python -m ruff check app tests
 python -m ruff format --check app tests
 python -m pytest --cov=app --cov-report=term-missing --cov-report=html --cov-report=xml
+python -m pip_audit -r requirements-dev.txt --no-deps --disable-pip
+python -m build
 ```
 
-A cobertura inclui linhas e ramificações e exige no mínimo 90% no total.
-O relatório navegável fica em `htmlcov/index.html` e a versão XML em
-`coverage.xml`. Esses arquivos são gerados localmente e ignorados no versionamento.
+A cobertura inclui linhas e ramificações, com mínimo total de 90%.
+O relatório HTML fica em `htmlcov/index.html`; a versão XML em `coverage.xml`.
+Os testes cobrem validação, normalização, fluxo HTTP, logs, falhas externas,
+timeout, cancelamento, limpeza de recursos, bloqueio e concorrência SQLite.
+Chromium é obrigatório: a ausência do navegador deve ser corrigida com
+`python -m playwright install chromium`.
 
-Os cenários de limpeza verificam falhas na abertura e no fechamento do
-navegador, timeout e cancelamento da extração. Quando uma consulta é cancelada
-durante a gravação SQLite, a vaga de concorrência permanece ocupada até a
-thread de persistência terminar; cancelar a coroutine não interrompe a thread.
+Se o diretório temporário padrão do Windows apresentar acesso negado, escolha
+um diretório novo dentro do projeto:
+
+```powershell
+New-Item -ItemType Directory -Path .test-runs -Force | Out-Null
+$testPath = Join-Path (Get-Location) ('.test-runs/' + [guid]::NewGuid().ToString('N'))
+python -m pytest --basetemp $testPath -p no:cacheprovider --cov=app --cov-report=html --cov-report=xml
+```
+
+`requirements-dev.txt` registra as versões de execução, testes e ferramentas
+de release selecionadas. Atualizações devem ser revisadas, auditadas e testadas.
+O build gera wheel e distribuição fonte em `dist/`.
+
+## Integração contínua
+
+O workflow [CI](.github/workflows/ci.yml) é acionado em push, pull request ou
+manualmente. A matriz configura Linux com Python 3.11 e 3.14 e Windows com 3.14.
+Ela instala o Chromium, verifica dependências, executa Ruff e testes com cobertura,
+gera distribuições e disponibiliza os relatórios por 14 dias. Um job separado
+audita as versões selecionadas. Actions são fixadas por SHA e usam token somente
+para leitura. Dependabot propõe atualizações semanais.
+
+O workflow precisa estar publicado no GitHub para executar remotamente.
+Sua criação local não confirma uma execução aprovada no serviço.
+
+Os resultados e limites da validação local estão em
+[docs/VALIDATION.md](docs/VALIDATION.md).
+
+## Etapas de desenvolvimento
+
+| Etapa | Entrega |
+| --- | --- |
+| Etapa 1 | Estrutura modular, FastAPI, modelos e validação de CNPJ |
+| Etapa 2 | Navegação assíncrona e extração com Playwright |
+| Etapa 3 | Normalização e persistência SQLite |
+| Etapa 4 | Integração, erros HTTP, timeout, concorrência, logs e configuração |
+| Etapa 5 | Testes de confiabilidade, Ruff e relatório de cobertura |
+| Etapa 6 | Documentação, CI, revisão de dependências e segurança |
+
+## Limites atuais
+
+O projeto aceita somente CNPJs numéricos de 14 dígitos. A automação depende da
+estrutura e disponibilidade de um portal de terceiros. Não há autenticação,
+cache, migrações de banco ou garantia de atualização cadastral. O resultado
+reflete o que o portal publicou no momento da consulta. Mudanças de layout,
+bloqueios ou campos desconhecidos podem exigir revisão do extrator.
