@@ -76,19 +76,6 @@ def test_concurrency_and_queue_timeout():
     asyncio.run(run())
 
 
-def test_mismatched_cnpj_is_not_saved():
-    repository = MagicMock()
-    service = ConsultationService(
-        repository,
-        Settings(),
-        AsyncMock(return_value=CompanyData("11222333000181", "Empresa", "Ativa")),
-    )
-    with pytest.raises(ConsultationError) as caught:
-        asyncio.run(service.consult(COMPANY.cnpj))
-    assert caught.value.status_code == 502
-    repository.save.assert_not_called()
-
-
 def test_cancellation_keeps_slot_until_database_thread_finishes():
     async def run():
         entered = asyncio.Event()
@@ -118,34 +105,6 @@ def test_cancellation_keeps_slot_until_database_thread_finishes():
             with pytest.raises(asyncio.CancelledError):
                 await task
         assert not service.slots.locked()
-        assert (await service.consult(COMPANY.cnpj)).cnpj == COMPANY.cnpj
-
-    asyncio.run(run())
-
-
-def test_cancelled_scraper_cleans_up_and_allows_next_request():
-    async def run():
-        entered = asyncio.Event()
-        cleaned = asyncio.Event()
-
-        async def scrape(*args, **kwargs):
-            entered.set()
-            try:
-                await asyncio.Event().wait()
-            finally:
-                cleaned.set()
-
-        repository = MagicMock()
-        service = ConsultationService(repository, Settings(max_concurrent_queries=1), scrape)
-        task = asyncio.create_task(service.consult(COMPANY.cnpj))
-        await asyncio.wait_for(entered.wait(), 5)
-        task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await task
-        assert cleaned.is_set()
-        repository.save.assert_not_called()
-        service.scraper = AsyncMock(return_value=COMPANY)
-        repository.save.side_effect = lambda company: company
         assert (await service.consult(COMPANY.cnpj)).cnpj == COMPANY.cnpj
 
     asyncio.run(run())

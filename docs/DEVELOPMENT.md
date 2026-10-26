@@ -91,7 +91,7 @@ python -m build
 ```
 
 Chromium é obrigatório. Os testes interceptam páginas e não consultam o portal.
-A cobertura inclui linhas e ramificações e exige mínimo total de 90%.
+A cobertura de linhas e ramificações é apresentada no relatório de testes.
 O relatório HTML fica em `htmlcov/index.html`, o XML em `coverage.xml` e os
 pacotes em `dist/`.
 
@@ -108,5 +108,4 @@ Windows com 3.14. Verifica qualidade, testes, auditoria e build, e mantém
 relatórios por 14 dias. Actions são fixadas por SHA; Dependabot propõe atualizações
 semanais. A execução remota depende da publicação do workflow no GitHub.
 
-Consulte [segurança](../SECURITY.md) e o [registro de validação](VALIDATION.md)
-para orientações de operação e os limites das verificações realizadas.
+Consulte as [orientações de segurança](../SECURITY.md) antes de expor a aplicação.

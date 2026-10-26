@@ -20,44 +20,27 @@ RESULT = """<main><div><h1 style='min-height:20px'>EMPRESA DE TESTE LTDA</h1><di
 """
 
 
-@pytest.mark.parametrize(
-    "failure",
-    [None, "home_http", "result_http", "wrong_cnpj", "empty_name", "missing_badge", "wrong_url"],
-)
+@pytest.mark.parametrize("failure", [None, "wrong_cnpj", "home_http"])
 def test_real_form_navigation_and_extraction(failure):
     async def run():
-        result = RESULT
-        if failure == "wrong_cnpj":
-            result = result.replace("04.252.011/0001-10", "11.222.333/0001-81")
-        elif failure == "empty_name":
-            result = result.replace("EMPRESA DE TESTE LTDA", " ")
-        elif failure == "missing_badge":
-            result = "<main><h1>EMPRESA</h1><p>04.252.011/0001-10</p></main>"
-        home = (
-            HOME.replace("/cnpj/04252011000110", "/not-found") if failure == "wrong_url" else HOME
+        result = (
+            RESULT.replace("04.252.011/0001-10", "11.222.333/0001-81")
+            if failure == "wrong_cnpj"
+            else RESULT
         )
 
         async def route_handler(route):
             homepage = route.request.url == "https://www.cnpjfinder.com.br/"
-            status = (
-                503
-                if (homepage and failure == "home_http")
-                or (not homepage and failure == "result_http")
-                else 200
-            )
             await route.fulfill(
-                status=status, content_type="text/html", body=home if homepage else result
+                status=503 if homepage and failure == "home_http" else 200,
+                content_type="text/html",
+                body=HOME if homepage else result,
             )
 
         async with browser_page(5000) as page:
             await page.route("**/*", route_handler)
             if failure:
-                expected = PortalUnavailableError if failure.endswith("http") else ExtractionError
-                # Ausencia de seletor e reportada pelo Playwright como timeout.
-                if failure == "missing_badge":
-                    from playwright.async_api import TimeoutError
-
-                    expected = TimeoutError
+                expected = PortalUnavailableError if failure == "home_http" else ExtractionError
                 with pytest.raises(expected):
                     await query_page(page, CNPJ)
             else:

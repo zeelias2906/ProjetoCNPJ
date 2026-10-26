@@ -60,7 +60,6 @@ confere o CNPJ da ficha e rejeita dados ausentes ou divergentes.
 
 - [Guia técnico: configuração, testes e integração](docs/DEVELOPMENT.md)
 - [Segurança e orientações de uso](SECURITY.md)
-- [Registro de validação](docs/VALIDATION.md)
 
 A aplicação aceita apenas CNPJs numéricos. As informações dependem do cadastro
 publicado pelo portal e podem mudar. O acesso é local; consulte as orientações
