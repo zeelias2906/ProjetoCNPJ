@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from app.config import Settings
-from app.scraping.finder import CompanyData
+from app.domain import CompanyData
 from app.service import ConsultationError, ConsultationService
 
 COMPANY = CompanyData("04252011000110", "Empresa", "Ativa")

@@ -1,5 +1,3 @@
-"""Contratos de entrada e saida da API."""
-
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field

@@ -4,8 +4,8 @@ from contextlib import closing
 
 import pytest
 
+from app.domain import CompanyData
 from app.repository import CompanyRepository
-from app.scraping.finder import CompanyData
 
 
 def test_creates_database_and_persists_normalized_company(tmp_path):

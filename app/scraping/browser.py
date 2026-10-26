@@ -1,5 +1,3 @@
-"""Ciclo de vida dos recursos Playwright."""
-
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -8,7 +6,7 @@ from playwright.async_api import Page, async_playwright
 
 @asynccontextmanager
 async def browser_page(timeout_ms: int = 30_000) -> AsyncIterator[Page]:
-    """Abre uma pagina isolada e fecha recursos mesmo em caso de falha."""
+    """Fecha o contexto e o navegador mesmo em caso de falha ou cancelamento."""
     if timeout_ms <= 0:
         raise ValueError("timeout_ms deve ser positivo.")
     async with async_playwright() as playwright:

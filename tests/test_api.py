@@ -5,10 +5,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
+from app.domain import CompanyData
 from app.main import create_app
 from app.repository import CompanyRepository
 from app.scraping.errors import ExtractionError, PortalTimeoutError, PortalUnavailableError
-from app.scraping.finder import CompanyData
 
 
 @pytest.fixture

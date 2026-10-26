@@ -1,5 +1,3 @@
-"""Configuracao carregada na inicializacao da aplicacao."""
-
 import os
 from dataclasses import dataclass
 
@@ -23,7 +21,7 @@ class Settings:
     max_concurrent_queries: int = 2
     log_level: str = "INFO"
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         for name in (
             "scrape_timeout_ms",
             "consultation_timeout_seconds",
@@ -36,10 +34,10 @@ class Settings:
         if not self.database_path.strip() or self.database_path == ":memory:":
             raise ValueError("database_path deve apontar para um arquivo SQLite.")
         if self.log_level not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
-            raise ValueError("LOG_LEVEL invalido.")
+            raise ValueError("LOG_LEVEL inválido.")
 
     @classmethod
-    def from_env(cls):
+    def from_env(cls) -> "Settings":
         return cls(
             database_path=os.getenv("DATABASE_PATH", "data/companies.sqlite3"),
             scrape_timeout_ms=positive_integer("SCRAPE_TIMEOUT_MS", 30_000),

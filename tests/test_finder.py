@@ -5,8 +5,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from playwright.async_api import Error, TimeoutError
 
+from app.domain import CompanyData
 from app.scraping.errors import ExtractionError, PortalTimeoutError, PortalUnavailableError
-from app.scraping.finder import CompanyData, consult_cnpj, extract_result, query_page
+from app.scraping.finder import consult_cnpj, extract_result, query_page
 
 CNPJ = "04252011000110"
 
@@ -16,7 +17,7 @@ def test_consult_success_and_cleanup():
     closed = []
 
     @asynccontextmanager
-    async def opened(timeout):
+    async def opened(timeout_ms):
         try:
             yield MagicMock()
         finally:
@@ -42,7 +43,7 @@ def test_query_failures_release_page(error, expected):
     closed = []
 
     @asynccontextmanager
-    async def opened(timeout):
+    async def opened(timeout_ms):
         try:
             yield MagicMock()
         finally:

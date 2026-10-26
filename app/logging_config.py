@@ -1,5 +1,3 @@
-"""Logs JSON sem dados cadastrais ou detalhes de credenciais."""
-
 import json
 import logging
 from datetime import datetime, timezone
@@ -8,7 +6,7 @@ logger = logging.getLogger("cnpj")
 
 
 class JsonFormatter(logging.Formatter):
-    def format(self, record):
+    def format(self, record: logging.LogRecord) -> str:
         payload = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "level": record.levelname,
@@ -20,10 +18,10 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(payload, ensure_ascii=False)
 
 
-def configure_logging(level: str):
-    if not any(getattr(handler, "cnpj_handler", False) for handler in logger.handlers):
+def configure_logging(level: str) -> None:
+    if not any(handler.get_name() == "cnpj_json" for handler in logger.handlers):
         handler = logging.StreamHandler()
-        handler.cnpj_handler = True
+        handler.set_name("cnpj_json")
         handler.setFormatter(JsonFormatter())
         logger.addHandler(handler)
     logger.setLevel(level)

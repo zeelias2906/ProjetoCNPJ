@@ -1,18 +1,16 @@
-"""Persistencia SQLite com uma linha por CNPJ e atualizacao atomica."""
-
 import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+from app.domain import CompanyData
 from app.normalization import normalize_cnpj, normalize_company
-from app.scraping.finder import CompanyData
 
 
 class CompanyRepository:
     def __init__(self, database: str | Path = "data/companies.sqlite3") -> None:
         self.database = Path(database)
         if str(database) == ":memory:":
-            raise ValueError("Use um arquivo SQLite para persistencia entre operacoes.")
+            raise ValueError("Use um arquivo SQLite para persistência entre operações.")
         self.database.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as connection, connection:
             connection.execute("""

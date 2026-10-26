@@ -1,5 +1,3 @@
-"""Rota integrada de consulta de CNPJ."""
-
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Request
@@ -16,7 +14,7 @@ router = APIRouter(prefix="/cnpj", tags=["CNPJ"])
     responses={status: {"model": ErrorResponse} for status in (422, 500, 502, 503, 504)},
 )
 async def consult_cnpj(
-    request: Request, cnpj: Annotated[CNPJ, Path(description="CNPJ com 14 digitos numericos")]
+    request: Request, cnpj: Annotated[CNPJ, Path(description="CNPJ com 14 dígitos numéricos")]
 ) -> CNPJResponse:
     company = await request.app.state.consultation_service.consult(cnpj)
     return CNPJResponse(

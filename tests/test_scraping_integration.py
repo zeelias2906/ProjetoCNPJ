@@ -4,9 +4,10 @@ import asyncio
 
 import pytest
 
+from app.domain import CompanyData
 from app.scraping.browser import browser_page
 from app.scraping.errors import ExtractionError, PortalTimeoutError, PortalUnavailableError
-from app.scraping.finder import CompanyData, consult_cnpj, query_page
+from app.scraping.finder import consult_cnpj, query_page
 
 CNPJ = "04252011000110"
 HOME = """<main><form action='/cnpj/04252011000110' onsubmit="event.preventDefault();location.href=this.action">
@@ -71,8 +72,8 @@ def test_network_failure_maps_to_unavailable(monkeypatch):
     from contextlib import asynccontextmanager
 
     @asynccontextmanager
-    async def offline_page(timeout):
-        async with browser_page(timeout) as page:
+    async def offline_page(timeout_ms):
+        async with browser_page(timeout_ms) as page:
             await page.route("**/*", lambda route: route.abort("connectionfailed"))
             yield page
 
@@ -87,8 +88,8 @@ def test_missing_result_times_out_and_closes_real_browser(monkeypatch):
     closed_pages = []
 
     @asynccontextmanager
-    async def empty_page(timeout):
-        async with browser_page(timeout) as page:
+    async def empty_page(timeout_ms):
+        async with browser_page(timeout_ms) as page:
             await page.route(
                 "**/*",
                 lambda route: route.fulfill(

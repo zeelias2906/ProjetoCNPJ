@@ -23,5 +23,15 @@ As execuções Linux e Python 3.11 estão configuradas no CI, mas não foram
 executadas neste ambiente local. O snapshot de dependências não contém hashes
 de distribuição; as actions, por sua vez, estão fixadas por SHA.
 
-Não houve publicação, commit remoto ou execução no GitHub Actions: a integração
-GitHub estava desconectada na entrega. Os resultados acima são locais.
+Na entrega inicial da Etapa 6, não houve publicação por esta sessão nem execução
+remota no GitHub Actions: a integração estava desconectada. Os resultados acima
+descrevem aquela validação local.
+
+## Revisão de aderência ao desafio
+
+Após a revisão da organização do código e da limpeza dos dados, a suíte passou
+com 118 testes e 100% de cobertura (308 instruções e 52 ramificações).
+Os testes incluem remoção de acentos, símbolos e espaços excedentes, preservação
+dos números e rejeição de campos que ficam vazios após a limpeza.
+O README descreve a estratégia dos seletores DOM e o guia técnico detalha
+o contrato HTTP e a configuração.

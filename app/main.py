@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from time import perf_counter
 from uuid import uuid4
@@ -7,15 +8,17 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
+from starlette.middleware.base import RequestResponseEndpoint
+from starlette.responses import Response
 
 from app.config import Settings
 from app.logging_config import configure_logging, logger
 from app.repository import CompanyRepository
 from app.routes import router
-from app.service import ConsultationError, ConsultationService
+from app.service import ConsultationError, ConsultationService, Scraper
 
 
-def error_response(request: Request, status: int, code: str, message: str):
+def error_response(request: Request, status: int, code: str, message: str) -> JSONResponse:
     log = logger.error if status == 500 else logger.warning
     log(
         "consultation_failed",
@@ -30,9 +33,9 @@ def error_response(request: Request, status: int, code: str, message: str):
     )
 
 
-def create_app(settings: Settings | None = None, *, scraper=None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, scraper: Scraper | None = None) -> FastAPI:
     @asynccontextmanager
-    async def lifespan(application):
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         config = settings or Settings.from_env()
         configure_logging(config.log_level)
         repository = await asyncio.to_thread(CompanyRepository, config.database_path)
@@ -46,7 +49,7 @@ def create_app(settings: Settings | None = None, *, scraper=None) -> FastAPI:
     application.include_router(router)
 
     @application.middleware("http")
-    async def request_logging(request, call_next):
+    async def request_logging(request: Request, call_next: RequestResponseEndpoint) -> Response:
         request.state.request_id = uuid4().hex
         start = perf_counter()
         try:
@@ -67,22 +70,22 @@ def create_app(settings: Settings | None = None, *, scraper=None) -> FastAPI:
         return response
 
     @application.exception_handler(ConsultationError)
-    async def consultation_error(request, exc):
+    async def consultation_error(request: Request, exc: ConsultationError) -> JSONResponse:
         return error_response(request, exc.status_code, exc.code, str(exc))
 
     @application.exception_handler(RequestValidationError)
-    async def validation_error(request, exc):
+    async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
         return error_response(
             request,
             422,
             "invalid_request",
-            "Verifique os parametros. CNPJ deve conter 14 digitos validos, sem mascara.",
+            "Verifique os parâmetros. CNPJ deve conter 14 dígitos válidos, sem máscara.",
         )
 
     @application.exception_handler(HTTPException)
-    async def http_error(request, exc):
+    async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
         response = error_response(
-            request, exc.status_code, "http_error", "Requisicao HTTP nao atendida."
+            request, exc.status_code, "http_error", "Requisição HTTP não atendida."
         )
         if exc.headers:
             response.headers.update(exc.headers)
