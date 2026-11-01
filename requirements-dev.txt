@@ -48,7 +48,7 @@ requests==2.34.2
 rich==15.0.0
 ruff==0.17.2
 sortedcontainers==2.4.0
-starlette==1.9.0
+starlette==1.10.0
 tomli==2.5.0
 tomli_w==1.2.0
 truststore==0.10.5
